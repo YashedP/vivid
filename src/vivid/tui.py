@@ -205,15 +205,23 @@ class PresetCard(Static, can_focus=True):
 
 
 class SettingRow(Horizontal):
-    """Title + description on the left, a switch on the right."""
+    """Title + description on the left, a switch on the right. Clicking anywhere on the row toggles it."""
 
     DEFAULT_CSS = """
-    SettingRow { height: 3; margin-bottom: 0; }
+    SettingRow { height: 3; margin-bottom: 0; pointer: pointer; }
     SettingRow > Vertical { width: 1fr; height: 3; }
     SettingRow .title { text-style: bold; }
     SettingRow .desc { color: $text-muted; }
-    SettingRow Switch { width: auto; border: none; padding: 0 1; }
+    SettingRow:hover .title { color: $primary; }
+    /* No focus box: Textual's default grows a bordered highlight around a clicked switch. */
+    SettingRow Switch, SettingRow Switch:focus, SettingRow Switch:hover {
+        width: auto; border: none; padding: 0 1; background-tint: transparent;
+    }
     """
+
+    def on_click(self, event: events.Click) -> None:
+        # Clicks on the switch itself are handled (and stopped) by the Switch.
+        self.query_one(Switch).toggle()
 
     def __init__(self, key: str, title: str, desc: str, value: bool) -> None:
         super().__init__(id=f"row-{key}")

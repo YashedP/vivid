@@ -98,3 +98,19 @@ def test_batch_survives_tui_stderr(photo_dir, monkeypatch):
     monkeypatch.setattr(sys, "stderr", _NoFilenoStderr())
     results = run_batch(collect_images([photo_dir]), Options(), jobs=2)
     assert all(err is None for *_, err in results)
+
+
+@pytest.mark.asyncio
+async def test_setting_row_click_toggles_once(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    app = VividApp()
+    async with app.run_test(size=(150, 44)) as pilot:
+        assert app.opts.clarity is True
+        await pilot.click("#row-clarity", offset=(2, 1))  # on the description text
+        await pilot.pause()
+        assert app.opts.clarity is False
+        await pilot.click("#clarity")  # on the switch itself: toggles once, not twice
+        await pilot.pause()
+        assert app.opts.clarity is True
+        sw = app.query_one("#clarity", Switch)
+        assert sw.styles.border_top[0] in ("", "none"), "no focus box around a clicked switch"
