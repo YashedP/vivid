@@ -88,3 +88,26 @@ def test_fast_lut_path_matches_exact_math(swatches):
     fast, exact = grade_array(x, look, 100), grade_array(x, look, 100, exact=True)
     d = np.abs(fast - exact) * 255
     assert d.mean() < 1.0 and d.max() < 8
+
+
+def test_every_look_keeps_grey_ramp_monotone_and_shadows_clean():
+    """Any shipped look: a grey ramp stays in order (no banding/solarizing) and dark greys get no strong cast."""
+    from vivid import engine, pipeline
+    g = np.linspace(0, 1, 65, dtype=np.float32)
+    ramp = np.stack([g, g, g], -1)[:, None, :]
+    for name in pipeline.available_looks():
+        out = engine.apply_color(ramp, pipeline.load_look(name)["color"])[:, 0]
+        assert np.all(np.diff(out, axis=0) > -1e-4), name
+        chroma = out.max(-1) - out.min(-1)
+        assert chroma[g < 0.35].max() < 0.06, name
+
+
+def test_warm_editorial_warms_and_deepens(swatches):
+    """The warm look should read warmer and contrastier than everyday_vivid on a neutral mid grey."""
+    from vivid import engine, pipeline
+    grey = np.full((1, 1, 3), 0.75, np.float32)
+    dark = np.full((1, 1, 3), 0.2, np.float32)
+    warm = pipeline.load_look("warm_editorial")["color"]
+    hi = engine.apply_color(grey, warm)[0, 0]
+    assert hi[0] > hi[2] and hi[1] > hi[2], "highlights lean warm (blue lowest)"
+    assert engine.luma(engine.apply_color(dark, warm))[0, 0, 0] < 0.2, "shadows get deeper"

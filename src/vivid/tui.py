@@ -54,6 +54,12 @@ TOGGLES = [
     ("vignette", "Vignette", "A barely-there darkening at the edges."),
 ]
 
+LOOK_CARDS = [
+    ("everyday_vivid", "Everyday Vivid", "Lush · natural skin"),
+    ("warm_editorial", "Warm Editorial", "Warm · deep shadows"),
+]
+LOOK_NAMES = {key: title for key, title, _ in LOOK_CARDS}
+
 PRESET_CARDS = [
     ("Indoor", 50, "Gentle"),
     ("Everyday", 75, "Balanced"),
@@ -204,6 +210,36 @@ class PresetCard(Static, can_focus=True):
         self.post_message(self.Picked(self.preset_name))
 
 
+class LookCard(Static, can_focus=True):
+    """Selectable look: title + one-line character. Same styling as the preset cards."""
+
+    DEFAULT_CSS = """
+    LookCard { width: 1fr; height: 4; border: round $panel-lighten-2; padding: 0 1; margin-right: 1;
+               background: $surface; }
+    LookCard:hover { border: round $foreground 40%; }
+    LookCard:focus { border: round $foreground 60%; }
+    LookCard.-selected { border: round $primary; }
+    """
+
+    class Picked(Message):
+        def __init__(self, look: str) -> None:
+            super().__init__()
+            self.look = look
+
+    def __init__(self, look: str, title: str, desc: str, **kw) -> None:
+        self.look = look
+        super().__init__(Text.assemble((title, "bold"), (f"\n{desc}", "#8A8A94")), **kw)
+
+    def on_click(self) -> None:
+        self.post_message(self.Picked(self.look))
+
+    def key_enter(self) -> None:
+        self.post_message(self.Picked(self.look))
+
+    def key_space(self) -> None:
+        self.post_message(self.Picked(self.look))
+
+
 class SettingRow(Horizontal):
     """Title + description on the left, a switch on the right. Clicking anywhere on the row toggles it."""
 
@@ -297,10 +333,9 @@ class VividApp(App):
     #paths { margin: 1 0 1 0; border: tall $panel; background: $background; }
     #paths:focus { border: tall $primary 60%; }
 
-    #look-title { text-style: bold; margin-top: 0; }
-    #look-desc { color: $text-muted; }
-    #cards { height: 5; margin-top: 1; }
-    #intensity-head { height: 1; margin-top: 1; }
+    #looks { height: 4; margin-top: 0; }
+    #cards { height: 5; margin-top: 0; }
+    #intensity-head { height: 1; margin-top: 0; }
     #intensity-head Label { width: 1fr; text-style: bold; }
     #intensity-value { width: auto; color: $primary; text-style: bold; }
     #slider { margin-top: 0; }
@@ -325,6 +360,7 @@ class VividApp(App):
     BINDINGS = [
         Binding("o", "pick_files", "Photos"),
         Binding("f", "pick_folder", "Folder"),
+        Binding("w", "toggle_look", "Look"),
         Binding("1", "preset('Indoor')", "Indoor", show=False),
         Binding("2", "preset('Everyday')", "Everyday", show=False),
         Binding("3", "preset('Bold')", "Bold", show=False),
@@ -368,8 +404,9 @@ class VividApp(App):
                 yield Input(placeholder="Drag or paste files / folders here, then press Enter", id="paths")
             with VerticalScroll(id="look", classes="panel"):
                 yield Label("LOOK", classes="eyebrow")
-                yield Label("Everyday Vivid", id="look-title")
-                yield Label("Richer greens and skies · natural skin · neutral greys", id="look-desc")
+                with Horizontal(id="looks"):
+                    for key, title, desc in LOOK_CARDS:
+                        yield LookCard(key, title, desc, id=f"look-{key}")
                 with Horizontal(id="cards"):
                     for name, strength, desc in PRESET_CARDS:
                         yield PresetCard(name, strength, desc, id=f"preset-{name.lower()}")
@@ -416,12 +453,18 @@ class VividApp(App):
     def _matching_preset(self) -> str | None:
         """The preset the user picked last, if the options still equal it; else any equal built-in."""
         presets = all_presets()
-        if self.preset_name in presets and presets[self.preset_name] == self.opts:
+        if self.preset_name in presets and self._same(presets[self.preset_name], self.preset_name):
             return self.preset_name
         for name, opts in BUILTIN.items():
-            if opts == self.opts:
+            if self._same(opts, name):
                 return name
         return None
+
+    def _same(self, preset: Options, name: str | None) -> bool:
+        """Built-in presets are strengths that apply to whichever look is selected."""
+        if name in BUILTIN:
+            preset = replace(preset, look=self.opts.look)
+        return preset == self.opts
 
     def _sync_controls(self) -> None:
         for key, *_ in TOGGLES:
@@ -434,8 +477,10 @@ class VividApp(App):
         self.query_one("#intensity-value", Static).update(str(self.opts.strength))
         match = self._matching_preset()
         for name, *_ in PRESET_CARDS:
-            card_on = BUILTIN[name] == self.opts
+            card_on = self._same(BUILTIN[name], name)
             self.query_one(f"#preset-{name.lower()}", PresetCard).set_class(card_on, "-selected")
+        for key, *_ in LOOK_CARDS:
+            self.query_one(f"#look-{key}", LookCard).set_class(self.opts.look == key, "-selected")
         saved = self.query_one("#saved", Select)
         user = load_user()
         target = match if match in user else Select.NULL
@@ -482,7 +527,7 @@ class VividApp(App):
             sub.update(f"Results go to a {OUTPUT_DIRNAME}/ folder next to each photo · originals are never changed")
         else:
             s = self.opts.strength
-            status.update(Text.assemble(("Ready", "bold"), ("  ·  Everyday Vivid at ", "#8A8A94"),
+            status.update(Text.assemble(("Ready", "bold"), (f"  ·  {LOOK_NAMES.get(self.opts.look, self.opts.look)} at ", "#8A8A94"),
                                         (f"{s}", f"bold {AMBER}")))
             sub.update(f"Saves to {OUTPUT_DIRNAME}/ next to each photo · originals are never changed · "
                        "Compare first to preview a few")
@@ -520,9 +565,26 @@ class VividApp(App):
         presets = all_presets()
         if name in presets:
             self.preset_name = name
-            self.opts = replace(presets[name])
+            # Built-ins only set strength + adjustments; saved presets also remember their look.
+            self.opts = replace(presets[name], look=self.opts.look) if name in BUILTIN else replace(presets[name])
             self._sync_controls()
             self._idle_status()
+
+    def action_toggle_look(self) -> None:
+        keys = [k for k, *_ in LOOK_CARDS]
+        nxt = keys[(keys.index(self.opts.look) + 1) % len(keys)] if self.opts.look in keys else keys[0]
+        self._set_look(nxt)
+
+    def _set_look(self, look: str) -> None:
+        if self.busy or look == self.opts.look:
+            return
+        self.opts = replace(self.opts, look=look)
+        self._sync_controls()
+        self._idle_status()
+
+    @on(LookCard.Picked)
+    def _look_picked(self, event: LookCard.Picked) -> None:
+        self._set_look(event.look)
 
     @on(PresetCard.Picked)
     def _card_picked(self, event: PresetCard.Picked) -> None:
@@ -550,7 +612,7 @@ class VividApp(App):
     def _save_preset(self) -> None:
         o = self.opts
         on_ = [t for k, t, _ in TOGGLES if getattr(o, k)]
-        summary = f"Intensity {o.strength} · " + (", ".join(on_) if on_ else "no adjustments")
+        summary = f"{LOOK_NAMES.get(o.look, o.look)} · intensity {o.strength} · " + (", ".join(on_) if on_ else "no adjustments")
 
         def done(name: str | None) -> None:
             if not name:
@@ -672,7 +734,8 @@ class VividApp(App):
         self._run_started = time.monotonic()
         n = len(self.files)
         self.query_one("#status", Static).update(Text(f"Grading 0 of {n}…", style="bold"))
-        self.log_line(f"Grading {n} photo(s) at intensity {self.opts.strength}.")
+        self.log_line(f"Grading {n} photo(s) · {LOOK_NAMES.get(self.opts.look, self.opts.look)}"
+                      f" at intensity {self.opts.strength}.")
         self._run_worker(list(self.files), replace(self.opts))
 
     @work(thread=True, exclusive=True, group="job")

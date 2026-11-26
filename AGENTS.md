@@ -11,6 +11,7 @@ uv run pytest           # full test suite (~5 s); must pass before any commit
 uv run vivid            # open the TUI
 uv run vivid run PATHS  # headless grading (same code path as the TUI)
 uv run vivid lut --out luts/everyday_vivid.cube   # regenerate the committed LUT after changing the look
+uv run vivid lut --look warm_editorial --out luts/warm_editorial.cube
 ```
 
 Python 3.13+, managed by uv. Dependencies: numpy, pillow, pillow-heif, textual.
@@ -20,14 +21,14 @@ Python 3.13+, managed by uv. Dependencies: numpy, pillow, pillow-heif, textual.
 | File | Role |
 |---|---|
 | `src/vivid/engine.py` | Pure NumPy image math. No I/O beyond load/save helpers, no UI. |
-| `src/vivid/looks/*.json` | Look definitions (data, not code). `everyday_vivid.json` is the default. |
+| `src/vivid/looks/*.json` | Look definitions (data, not code). `everyday_vivid.json` is the default; `warm_editorial.json` is an opt-in warm portrait style. |
 | `src/vivid/pipeline.py` | `Options`, look resolution, `grade_array`, file naming, parallel `run_batch`, LUT export. |
 | `src/vivid/compare.py` | Renders small previews and writes the before/after HTML page (cached in `~/Library/Caches/vivid/compare`, last 5 kept). |
 | `src/vivid/macos.py` | Finder pickers via AppleScript (`osascript`) and Reveal in Finder. |
 | `src/vivid/presets.py` | Built-in presets (Everyday 75, Indoor 50, Bold 100) + user presets in `~/.config/vivid/presets.json`. |
 | `src/vivid/cli.py` | argparse CLI. No subcommand → TUI. |
-| `src/vivid/tui.py` | Textual app. UI only; all real work is delegated to `pipeline` / `compare` in worker threads. Custom widgets: `IntensitySlider` (tick ruler), `PresetCard`, `SettingRow`; custom `vivid` theme (amber accent). |
-| `luts/everyday_vivid.cube` | Committed LUT, generated from the look. |
+| `src/vivid/tui.py` | Textual app. UI only; all real work is delegated to `pipeline` / `compare` in worker threads. Custom widgets: `IntensitySlider` (tick ruler), `LookCard`, `PresetCard`, `SettingRow`; custom `vivid` theme (amber accent). |
+| `luts/*.cube` | Committed LUTs, one per look, generated from the look JSON. |
 | `tests/` | Engine, pipeline/CLI, and TUI (Textual `run_test` pilot) tests on synthetic images. |
 
 ## How grading works
@@ -73,7 +74,10 @@ full-res renders match.
 - **Look must be universal.** No scene-specific hue shifts (e.g. pushing yellow-greens to green turns yellow
   walls and autumn leaves green) and no position-dependent effects (`dodge` assumes a face location) in the
   default look.
-- **LUT = color ops only.** If you change `look["color"]`, regenerate `luts/everyday_vivid.cube`.
+- **LUT = color ops only.** If you change a look's `color`, regenerate its `luts/<look>.cube`.
+- **Universal rules are for the default look.** `warm_editorial` is a deliberate style: it saturates skin and
+  warms neutrals (it was fitted to a warm studio-portrait before/after). Every look must still keep a grey ramp
+  monotone with clean shadows (`test_every_look_keeps_grey_ramp_monotone_and_shadows_clean`).
 - **TUI and CLI share one code path** (`pipeline.run_batch`). Don't put grading logic in `tui.py` or `cli.py`.
 - **Keep EXIF and ICC.** Outputs keep capture date/camera EXIF (orientation reset to 1, since pixels are
   already upright) and the original ICC profile.
@@ -88,9 +92,10 @@ full-res renders match.
 ## Adding or tuning a look
 
 1. Copy `src/vivid/looks/everyday_vivid.json` to a new name and edit the ops.
-2. It appears automatically in `--look` choices and `pipeline.available_looks()` (the TUI currently always uses the default look).
+2. It appears automatically in `--look` choices and `pipeline.available_looks()`. To show it in the TUI, add it to
+   `LOOK_CARDS` in `tui.py` (card copy must fit ~20 characters).
 3. Check it visually: `uv run vivid compare <photos> --look <name>` (drag-slider before/after page).
-4. Run `uv run pytest`. If it should be the default, regenerate the LUT.
+4. Run `uv run pytest` and export its LUT to `luts/<name>.cube`.
 
 ## Performance notes
 
