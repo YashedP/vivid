@@ -6,12 +6,11 @@ import json
 import shutil
 import subprocess
 import time
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
 from . import engine
-from .pipeline import Options, default_jobs, process_file
+from .pipeline import Options, default_jobs, make_pool, process_file
 
 PREVIEW_EDGE = 1600
 CACHE = Path.home() / "Library" / "Caches" / "vivid" / "compare"
@@ -44,7 +43,7 @@ def build_compare(files: list[Path], opts: Options, samples: int = 6,
         jobs.append((_render_original, (src, out / "original" / f"{name}.jpg")))
         for s in levels:
             jobs.append((process_file, (src, out / f"s{s}" / f"{name}.jpg", replace(opts, strength=s), PREVIEW_EDGE)))
-    with ProcessPoolExecutor(max_workers=max(2, default_jobs())) as pool:
+    with make_pool(max(2, default_jobs())) as pool:
         for f in [pool.submit(fn, *args) for fn, args in jobs]:
             f.result()
     (out / "index.html").write_text(_html(names, levels, opts.strength))

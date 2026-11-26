@@ -23,12 +23,14 @@ Update later with `uv tool upgrade vivid`.
 vivid
 ```
 
-1. **Choose photos…** (or **Choose folder…**) opens Finder. You can also drag files into the box and press Enter.
-2. Pick a strength: **Indoor 50**, **Everyday 75** (default) or **Bold 100**, or type any value.
-3. **Compare before/after** opens a page in your browser with a drag slider for a few sample photos at 50/75/100%.
-4. **Run** grades everything into a `graded/` folder next to each photo, then **Reveal in Finder**.
+1. **Choose photos…** (or **Folder…**) opens Finder. You can also drag files into the box and press Enter.
+2. Pick a preset card: **Indoor 50**, **Everyday 75** (default) or **Bold 100**, or drag the **Intensity** ruler
+   (click it, then ←/→ for ±1, shift+←/→ for ±10).
+3. Toggle adjustments: auto exposure, auto white balance, clarity, vignette.
+4. **Compare** opens a page in your browser with a drag slider for a few sample photos at 50/75/100%.
+5. **Grade N photos** writes everything to a `graded/` folder next to each photo, then **Reveal in Finder**.
 
-Keys: `o` choose photos · `f` choose folder · `c` compare · `r` run · `q` quit.
+Keys: `o` photos · `f` folder · `1` `2` `3` presets · `c` compare · `r` grade · `l` activity log · `q` quit.
 
 Save option combinations with **Save as preset…** (stored in `~/.config/vivid/presets.json`).
 

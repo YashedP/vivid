@@ -26,7 +26,7 @@ Python 3.13+, managed by uv. Dependencies: numpy, pillow, pillow-heif, textual.
 | `src/vivid/macos.py` | Finder pickers via AppleScript (`osascript`) and Reveal in Finder. |
 | `src/vivid/presets.py` | Built-in presets (Everyday 75, Indoor 50, Bold 100) + user presets in `~/.config/vivid/presets.json`. |
 | `src/vivid/cli.py` | argparse CLI. No subcommand → TUI. |
-| `src/vivid/tui.py` | Textual app. UI only; all real work is delegated to `pipeline` / `compare` in worker threads. |
+| `src/vivid/tui.py` | Textual app. UI only; all real work is delegated to `pipeline` / `compare` in worker threads. Custom widgets: `IntensitySlider` (tick ruler), `PresetCard`, `SettingRow`; custom `vivid` theme (amber accent). |
 | `luts/everyday_vivid.cube` | Committed LUT, generated from the look. |
 | `tests/` | Engine, pipeline/CLI, and TUI (Textual `run_test` pilot) tests on synthetic images. |
 
@@ -77,6 +77,11 @@ full-res renders match.
 - **TUI and CLI share one code path** (`pipeline.run_batch`). Don't put grading logic in `tui.py` or `cli.py`.
 - **Keep EXIF and ICC.** Outputs keep capture date/camera EXIF (orientation reset to 1, since pixels are
   already upright) and the original ICC profile.
+- **Process pools go through `pipeline.make_pool`.** Textual replaces `sys.stderr` with an object whose
+  `fileno()` is invalid, and multiprocessing's resource tracker then fails with "bad value(s) in fds_to_keep".
+  `make_pool` starts workers with the real stdio. `test_batch_survives_tui_stderr` guards this.
+- **Check UI changes visually.** Render the TUI headlessly (`app.run_test()` + `app.export_screenshot()` → SVG)
+  at ~150×44 and look at it; text that is too long gets clipped, not wrapped, in fixed-width rows.
 - **Never commit photos.** This repo is public. `.gitignore` blocks image files; tests generate synthetic
   images. Don't add sample photos of people.
 

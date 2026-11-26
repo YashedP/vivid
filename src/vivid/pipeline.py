@@ -5,6 +5,8 @@ Everything the TUI and CLI do goes through here, so both behave identically.
 from __future__ import annotations
 
 import copy
+import sys
+from contextlib import contextmanager
 import json
 import os
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -155,6 +157,31 @@ def plan_outputs(files: list[Path], out_dir: Path | None = None) -> list[tuple[P
     return pairs
 
 
+@contextmanager
+def real_stdio():
+    """Temporarily restore the process's real stdout/stderr.
+
+    TUIs (Textual) replace sys.stderr with an object whose fileno() is invalid, and multiprocessing's
+    resource tracker passes sys.stderr.fileno() to its child -> "bad value(s) in fds_to_keep".
+    """
+    saved = sys.stdout, sys.stderr
+    try:
+        if sys.__stdout__ is not None:
+            sys.stdout = sys.__stdout__
+        if sys.__stderr__ is not None:
+            sys.stderr = sys.__stderr__
+        yield
+    finally:
+        sys.stdout, sys.stderr = saved
+
+
+def make_pool(workers: int) -> ProcessPoolExecutor:
+    with real_stdio():
+        pool = ProcessPoolExecutor(max_workers=workers)
+        pool.submit(int).result()  # start workers (and the resource tracker) while stdio is real
+    return pool
+
+
 def default_jobs() -> int:
     # Full-res iPhone photos use ~1-2 GB of RAM each while grading; keep parallelism modest.
     return max(1, min(3, (os.cpu_count() or 2) // 2))
@@ -183,7 +210,7 @@ def run_batch(
             if on_progress:
                 on_progress(i, total, src, results[-1][2])
         return results
-    with ProcessPoolExecutor(max_workers=jobs) as pool:
+    with make_pool(jobs) as pool:
         futs = {pool.submit(process_file, src, dst, opts): (src, dst) for src, dst in pairs}
         for i, fut in enumerate(as_completed(futs), 1):
             src, dst = futs[fut]

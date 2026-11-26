@@ -1,8 +1,8 @@
 import pytest
-from textual.widgets import Button, Input, Switch
+from textual.widgets import Button, Input, Select, Switch
 
 from vivid import macos
-from vivid.tui import VividApp
+from vivid.tui import IntensitySlider, PresetCard, VividApp
 
 
 @pytest.mark.asyncio
@@ -10,51 +10,91 @@ async def test_tui_pick_options_and_run(photo_dir, monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     monkeypatch.setattr(macos, "pick_files", lambda: sorted(photo_dir.glob("*.jpg")))
     app = VividApp()
-    async with app.run_test(size=(140, 45)) as pilot:
+    async with app.run_test(size=(150, 44)) as pilot:
+        assert str(app.query_one("#run", Button).label) == "Grade photos"
         await pilot.click("#pick")
         await app.workers.wait_for_complete()
         await pilot.pause()
         assert len(app.files) == 2
+        assert str(app.query_one("#run", Button).label) == "Grade 2 photos"
 
-        await pilot.click("#s50")
+        await pilot.click("#preset-indoor")
+        await pilot.pause()
         assert app.opts.strength == 50
-        assert "sel" in app.query_one("#s50", Button).classes
+        assert "-selected" in app.query_one("#preset-indoor", PresetCard).classes
+
+        slider = app.query_one("#slider", IntensitySlider)
+        slider.focus()
+        await pilot.press("right", "right", "shift+right")
+        await pilot.pause()
+        assert app.opts.strength == 62
+        assert not app.query("PresetCard.-selected"), "no preset card matches a custom value"
+
+        await pilot.click("#slider", offset=(slider.size.width - 1, 0))
+        await pilot.pause()
+        assert app.opts.strength == 100
 
         app.query_one("#vignette", Switch).value = False
         await pilot.pause()
         assert app.opts.vignette is False
 
-        app.query_one("#strength", Input).value = "85"
-        await pilot.pause()
-        assert app.opts.strength == 85
-
         await pilot.click("#run")
         await app.workers.wait_for_complete()
         await pilot.pause()
         assert (photo_dir / "graded" / "IMG_0001.jpg").exists()
-        assert app.query_one("#reveal", Button).disabled is False
+        assert app.query_one("#reveal", Button).display is True
+        assert len(app.outputs) == 2
 
 
 @pytest.mark.asyncio
-async def test_tui_paste_paths_and_preset(photo_dir, tmp_path, monkeypatch):
+async def test_tui_paste_paths_keys_and_save_preset(photo_dir, tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     app = VividApp()
-    async with app.run_test(size=(140, 45)) as pilot:
+    async with app.run_test(size=(150, 44)) as pilot:
         inp = app.query_one("#paths", Input)
         inp.value = str(photo_dir).replace(" ", "\\ ")
-        await pilot.click("#paths")
+        inp.focus()
         await pilot.press("enter")
         await pilot.pause()
         assert len(app.files) == 3
-        app.query_one("#preset").value = "Bold"
+        app.set_focus(None)
+        await pilot.press("3")
         await pilot.pause()
         assert app.opts.strength == 100
+        await pilot.click("#save-preset")
+        await pilot.pause()
+        await pilot.press(*"Trip", "enter")
+        await pilot.pause()
+        from vivid.presets import load_user
+        assert load_user()["Trip"].strength == 100
+        assert app.query_one("#saved", Select).value == "Trip"
 
 
 @pytest.mark.asyncio
 async def test_tui_run_without_photos_warns():
     app = VividApp()
-    async with app.run_test(size=(140, 45)) as pilot:
+    async with app.run_test(size=(150, 44)) as pilot:
         await pilot.click("#run")
         await pilot.pause()
         assert app.busy is False
+
+
+class _NoFilenoStderr:
+    """Mimics what a TUI does to sys.stderr: fileno() returns an invalid descriptor."""
+    def write(self, s):
+        return len(s)
+
+    def flush(self):
+        pass
+
+    def fileno(self):
+        return -1
+
+
+def test_batch_survives_tui_stderr(photo_dir, monkeypatch):
+    import sys
+
+    from vivid.pipeline import Options, collect_images, run_batch
+    monkeypatch.setattr(sys, "stderr", _NoFilenoStderr())
+    results = run_batch(collect_images([photo_dir]), Options(), jobs=2)
+    assert all(err is None for *_, err in results)
