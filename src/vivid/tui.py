@@ -17,7 +17,7 @@ from rich.text import Text
 from textual import events, on, work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Grid, Horizontal, Vertical, VerticalScroll
 from textual.message import Message
 from textual.reactive import reactive
 from textual.screen import ModalScreen
@@ -27,7 +27,7 @@ from textual.widgets import (Button, ContentSwitcher, DataTable, Footer, Input, 
                              RichLog, Select, Static, Switch)
 
 from . import __version__, macos
-from .pipeline import OUTPUT_DIRNAME, Options, collect_images, run_batch
+from .pipeline import OUTPUT_DIRNAME, Options, available_looks, collect_images, look_info, run_batch
 from .presets import BUILTIN, all_presets, load_user, save_user
 
 AMBER = "#F5B83D"
@@ -54,11 +54,8 @@ TOGGLES = [
     ("vignette", "Vignette", "A barely-there darkening at the edges."),
 ]
 
-LOOK_CARDS = [
-    ("everyday_vivid", "Everyday Vivid", "Lush · natural skin"),
-    ("warm_editorial", "Warm Editorial", "Warm · deep shadows"),
-]
-LOOK_NAMES = {key: title for key, title, _ in LOOK_CARDS}
+LOOKS = [look_info(name) for name in available_looks()]
+LOOK_NAMES = {info["name"]: info["title"] for info in LOOKS}
 
 PRESET_CARDS = [
     ("Indoor", 50, "Gentle"),
@@ -177,7 +174,7 @@ class PresetCard(Static, can_focus=True):
     """Selectable card: name + strength + short description (Arcade-style export presets)."""
 
     DEFAULT_CSS = """
-    PresetCard { width: 1fr; height: 5; border: round $panel-lighten-2; padding: 0 1; margin-right: 1;
+    PresetCard { width: 1fr; height: 4; border: round $panel-lighten-2; padding: 0 1; margin-right: 1;
                  background: $surface; }
     PresetCard:hover { border: round $foreground 40%; }
     PresetCard:focus { border: round $foreground 60%; }
@@ -210,15 +207,14 @@ class PresetCard(Static, can_focus=True):
         self.post_message(self.Picked(self.preset_name))
 
 
-class LookCard(Static, can_focus=True):
-    """Selectable look: title + one-line character. Same styling as the preset cards."""
+class LookChip(Static, can_focus=True):
+    """One look in the picker grid: a radio dot + title. Compact so a dozen looks fit in four rows."""
 
     DEFAULT_CSS = """
-    LookCard { width: 1fr; height: 4; border: round $panel-lighten-2; padding: 0 1; margin-right: 1;
-               background: $surface; }
-    LookCard:hover { border: round $foreground 40%; }
-    LookCard:focus { border: round $foreground 60%; }
-    LookCard.-selected { border: round $primary; }
+    LookChip { width: 1fr; height: 1; padding: 0 1 0 0; color: $text-muted; pointer: pointer; }
+    LookChip:hover { color: $foreground; }
+    LookChip:focus { color: $foreground; background: $boost; }
+    LookChip.-selected { color: $primary; text-style: bold; }
     """
 
     class Picked(Message):
@@ -226,9 +222,12 @@ class LookCard(Static, can_focus=True):
             super().__init__()
             self.look = look
 
-    def __init__(self, look: str, title: str, desc: str, **kw) -> None:
-        self.look = look
-        super().__init__(Text.assemble((title, "bold"), (f"\n{desc}", "#8A8A94")), **kw)
+    def __init__(self, look: str, title: str, **kw) -> None:
+        self.look, self.title = look, title
+        super().__init__(**kw)
+
+    def render(self) -> str:
+        return ("● " if self.has_class("-selected") else "○ ") + self.title
 
     def on_click(self) -> None:
         self.post_message(self.Picked(self.look))
@@ -333,13 +332,13 @@ class VividApp(App):
     #paths { margin: 1 0 1 0; border: tall $panel; background: $background; }
     #paths:focus { border: tall $primary 60%; }
 
-    #looks { height: 4; margin-top: 0; }
-    #cards { height: 5; margin-top: 0; }
+    #looks { height: auto; grid-size: 3; grid-gutter: 0 1; margin-top: 0; }
+    #look-tagline { color: $text-muted; margin-top: 0; height: 1; }
+    #cards { height: 4; margin-top: 1; }
     #intensity-head { height: 1; margin-top: 0; }
     #intensity-head Label { width: 1fr; text-style: bold; }
     #intensity-value { width: auto; color: $primary; text-style: bold; }
     #slider { margin-top: 0; }
-    #slider-hint { color: $text-muted; }
     #saved-row { height: 3; margin-top: 1; }
     #saved { width: 1fr; margin-right: 1; }
 
@@ -360,7 +359,9 @@ class VividApp(App):
     BINDINGS = [
         Binding("o", "pick_files", "Photos"),
         Binding("f", "pick_folder", "Folder"),
-        Binding("w", "toggle_look", "Look"),
+        Binding("w", "toggle_look", "Next look"),
+        Binding("W", "prev_look", "Previous look", show=False),
+        Binding("g", "gallery", "All looks"),
         Binding("1", "preset('Indoor')", "Indoor", show=False),
         Binding("2", "preset('Everyday')", "Everyday", show=False),
         Binding("3", "preset('Bold')", "Bold", show=False),
@@ -404,17 +405,17 @@ class VividApp(App):
                 yield Input(placeholder="Drag or paste files / folders here, then press Enter", id="paths")
             with VerticalScroll(id="look", classes="panel"):
                 yield Label("LOOK", classes="eyebrow")
-                with Horizontal(id="looks"):
-                    for key, title, desc in LOOK_CARDS:
-                        yield LookCard(key, title, desc, id=f"look-{key}")
+                with Grid(id="looks"):
+                    for info in LOOKS:
+                        yield LookChip(info["name"], info["title"], id=f"look-{info['name']}")
+                yield Static("", id="look-tagline")
                 with Horizontal(id="cards"):
                     for name, strength, desc in PRESET_CARDS:
                         yield PresetCard(name, strength, desc, id=f"preset-{name.lower()}")
                 with Horizontal(id="intensity-head"):
-                    yield Label("Intensity")
+                    yield Label(Text.assemble("Intensity", ("   blend over the original · ←/→", "not bold #5A5A63")))
                     yield Static(str(self.opts.strength), id="intensity-value")
                 yield IntensitySlider(self.opts.strength, id="slider")
-                yield Label("Blend over the original · ←/→ to fine-tune", id="slider-hint")
                 yield Label("ADJUSTMENTS", classes="eyebrow")
                 for key, title, desc in TOGGLES:
                     yield SettingRow(key, title, desc, getattr(self.opts, key))
@@ -426,6 +427,7 @@ class VividApp(App):
                 yield Static("", id="status")
                 yield ProgressBar(id="progress", show_eta=True, show_percentage=True)
                 yield Static("", id="substatus")
+            yield Button("All looks", id="gallery")
             yield Button("Compare", id="compare")
             yield Button("Reveal in Finder", variant="success", id="reveal")
             yield Button("Grade photos", variant="primary", id="run")
@@ -479,8 +481,15 @@ class VividApp(App):
         for name, *_ in PRESET_CARDS:
             card_on = self._same(BUILTIN[name], name)
             self.query_one(f"#preset-{name.lower()}", PresetCard).set_class(card_on, "-selected")
-        for key, *_ in LOOK_CARDS:
-            self.query_one(f"#look-{key}", LookCard).set_class(self.opts.look == key, "-selected")
+        for info in LOOKS:
+            chip = self.query_one(f"#look-{info['name']}", LookChip)
+            if chip.has_class("-selected") != (self.opts.look == info["name"]):
+                chip.set_class(self.opts.look == info["name"], "-selected")
+                chip.refresh()
+        current = next((i for i in LOOKS if i["name"] == self.opts.look), None)
+        self.query_one("#look-tagline", Static).update(
+            Text.assemble((current["title"], f"bold {AMBER}"), ("  ·  " + current["tagline"], "#8A8A94"))
+            if current else self.opts.look)
         saved = self.query_one("#saved", Select)
         user = load_user()
         target = match if match in user else Select.NULL
@@ -529,12 +538,11 @@ class VividApp(App):
             s = self.opts.strength
             status.update(Text.assemble(("Ready", "bold"), (f"  ·  {LOOK_NAMES.get(self.opts.look, self.opts.look)} at ", "#8A8A94"),
                                         (f"{s}", f"bold {AMBER}")))
-            sub.update(f"Saves to {OUTPUT_DIRNAME}/ next to each photo · originals are never changed · "
-                       "Compare first to preview a few")
+            sub.update(f"Saves to {OUTPUT_DIRNAME}/ next to each photo · originals never change")
 
     def _set_busy(self, busy: bool) -> None:
         self.busy = busy
-        for bid in ("pick", "pick-folder", "compare", "run", "save-preset"):
+        for bid in ("pick", "pick-folder", "gallery", "compare", "run", "save-preset"):
             self.query_one(f"#{bid}", Button).disabled = busy
         self.query_one("#clear", Button).disabled = busy or not self.files
 
@@ -571,8 +579,14 @@ class VividApp(App):
             self._idle_status()
 
     def action_toggle_look(self) -> None:
-        keys = [k for k, *_ in LOOK_CARDS]
-        nxt = keys[(keys.index(self.opts.look) + 1) % len(keys)] if self.opts.look in keys else keys[0]
+        self._step_look(+1)
+
+    def action_prev_look(self) -> None:
+        self._step_look(-1)
+
+    def _step_look(self, step: int) -> None:
+        keys = [i["name"] for i in LOOKS]
+        nxt = keys[(keys.index(self.opts.look) + step) % len(keys)] if self.opts.look in keys else keys[0]
         self._set_look(nxt)
 
     def _set_look(self, look: str) -> None:
@@ -582,8 +596,8 @@ class VividApp(App):
         self._sync_controls()
         self._idle_status()
 
-    @on(LookCard.Picked)
-    def _look_picked(self, event: LookCard.Picked) -> None:
+    @on(LookChip.Picked)
+    def _look_picked(self, event: LookChip.Picked) -> None:
         self._set_look(event.look)
 
     @on(PresetCard.Picked)
@@ -697,21 +711,32 @@ class VividApp(App):
         for folder in sorted({p.parent for p in self.outputs})[:5]:
             macos.reveal([folder])
 
+    @on(Button.Pressed, "#gallery")
+    def _gallery_btn(self) -> None:
+        self.action_gallery()
+
     def action_compare(self) -> None:
-        if not self._need_files():
+        self._start_preview(gallery=False)
+
+    def action_gallery(self) -> None:
+        self._start_preview(gallery=True)
+
+    def _start_preview(self, gallery: bool) -> None:
+        if self.busy or not self._need_files():
             return
         self._set_busy(True)
-        n = min(6, len(self.files))
-        self.query_one("#status", Static).update(Text(f"Rendering previews for {n} photo{'s' * (n != 1)}…",
-                                                      style="bold"))
-        self.query_one("#substatus", Static).update("Opens in your browser · drag across a photo to compare")
-        self._compare_worker(list(self.files), replace(self.opts))
+        n = min(3 if gallery else 6, len(self.files))
+        what = f"all {len(LOOKS)} looks on {n} photo{'s' * (n != 1)}" if gallery else \
+            f"previews for {n} photo{'s' * (n != 1)}"
+        self.query_one("#status", Static).update(Text(f"Rendering {what}…", style="bold"))
+        self.query_one("#substatus", Static).update("Opens in your browser · drag across a photo · ←/→ switches")
+        self._compare_worker(list(self.files), replace(self.opts), gallery)
 
     @work(thread=True, exclusive=True, group="job")
-    def _compare_worker(self, files: list[Path], opts: Options) -> None:
-        from .compare import build_compare, open_in_browser
+    def _compare_worker(self, files: list[Path], opts: Options, gallery: bool = False) -> None:
+        from .compare import build_compare, build_gallery, open_in_browser
         try:
-            page = build_compare(files, opts)
+            page = build_gallery(files, opts) if gallery else build_compare(files, opts)
             open_in_browser(page)
             self.call_from_thread(self.notify, "Before/after page opened in your browser")
             self.call_from_thread(self.log_line, f"Compare page: {page}")

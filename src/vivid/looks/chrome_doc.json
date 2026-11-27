@@ -1,0 +1,112 @@
+{
+  "name": "chrome_doc",
+  "title": "Chrome Doc",
+  "tagline": "Muted \u00b7 hard shadows",
+  "description": "Muted documentary slide look (Classic Chrome-style): restrained saturation, firm shadow contrast, brownish reds, cyan-leaning skies, dry greens.",
+  "auto": {
+    "exposure": 0.5,
+    "wb": 0.25
+  },
+  "color": [
+    [
+      "curve",
+      {
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            0.15,
+            0.1
+          ],
+          [
+            0.4,
+            0.38
+          ],
+          [
+            0.75,
+            0.78
+          ],
+          [
+            1,
+            0.97
+          ]
+        ],
+        "channel": "luma"
+      }
+    ],
+    [
+      "saturation",
+      {
+        "amount": 0.78,
+        "protect_skin": 0.3
+      }
+    ],
+    [
+      "hue_pull",
+      {
+        "center": 0,
+        "width": 40,
+        "target": 15,
+        "amount": 0.3,
+        "sat": 0.85,
+        "light": -0.05,
+        "min_sat": 0.1
+      }
+    ],
+    [
+      "hue_pull",
+      {
+        "center": 215,
+        "width": 40,
+        "target": 200,
+        "amount": 0.4,
+        "sat": 0.85,
+        "light": -0.05,
+        "min_sat": 0.1
+      }
+    ],
+    [
+      "hue_pull",
+      {
+        "center": 100,
+        "width": 50,
+        "target": 75,
+        "amount": 0.2,
+        "sat": 0.8,
+        "min_sat": 0.1
+      }
+    ],
+    [
+      "split_tone",
+      {
+        "shadows": [
+          -0.01,
+          0.0,
+          0.01
+        ],
+        "highlights": [
+          0.01,
+          0.008,
+          -0.005
+        ]
+      }
+    ]
+  ],
+  "fx": [
+    [
+      "clarity",
+      {
+        "amount": 0.15,
+        "radius": 40
+      }
+    ],
+    [
+      "grain",
+      {
+        "amount": 0.012
+      }
+    ]
+  ]
+}

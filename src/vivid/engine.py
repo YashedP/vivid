@@ -214,11 +214,25 @@ def op_mono(x, mix=(0.30, 0.59, 0.11), tone=(0, 0, 0)):
     return np.repeat(L, 3, -1) + np.array(tone, np.float32) * (1 - np.abs(2 * L - 1))
 
 
+def op_mixer(x, matrix=((1, 0, 0), (0, 1, 0), (0, 0, 1)), keep_luma=True):
+    """Channel mixer (like Lightroom Calibration / Resolve RGB mixer): out = matrix @ rgb per pixel.
+    Each row says how much of the input r, g, b feeds that output channel. keep_luma holds brightness."""
+    m = np.array(matrix, np.float32)
+    y = np.clip(x @ m.T, 0, None)
+    return y * (luma(x) / np.maximum(luma(y), 1e-6)) if keep_luma else y
+
+
+def op_fade(x, black=0.0, white=1.0, tint=(0, 0, 0)):
+    """Matte/faded film ends: lift pure black to `black`, pull pure white to `white`, tint the lifted blacks."""
+    t = np.array(tint, np.float32)
+    return black + x * (white - black) + t * (1 - smoothstep(0.0, 0.5, luma(x)))
+
+
 COLOR_OPS = {
     "white_balance": op_white_balance, "exposure": op_exposure, "contrast": op_contrast,
     "curve": op_curve, "levels": op_levels, "saturation": op_saturation,
     "vibrance": op_vibrance, "skin": op_skin, "split_tone": op_split_tone, "lgg": op_lgg,
-    "hue_pull": op_hue_pull, "mono": op_mono,
+    "hue_pull": op_hue_pull, "mono": op_mono, "mixer": op_mixer, "fade": op_fade,
 }
 
 
@@ -236,6 +250,8 @@ def fx_grain(x, amount=0.04, size=1.0, seed=7, scale_ref=WORK_LONG_EDGE):
     """Film grain, strongest in midtones. size scales with resolution so full-res matches preview."""
     h, w = x.shape[:2]
     px = size * max(h, w) / scale_ref
+    if px < 1:  # preview smaller than the reference size: grain averages out when a full-res image is shrunk
+        amount, px = amount * px, 1.0
     rng = np.random.default_rng(seed)
     sh, sw = max(1, int(h / px)), max(1, int(w / px))
     n = rng.standard_normal((sh, sw)).astype(np.float32)
@@ -255,6 +271,18 @@ def fx_glow(x, radius=20, amount=0.2, threshold=0.6, scale_ref=WORK_LONG_EDGE):
     img = Image.fromarray((hi * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r))
     b = np.asarray(img, np.float32) / 255 * amount
     return 1 - (1 - np.clip(x, 0, 1)) * (1 - b)
+
+
+def fx_halation(x, radius=10, amount=0.4, threshold=0.75, color=(1.0, 0.28, 0.12), scale_ref=WORK_LONG_EDGE):
+    """Film halation: a red-orange glow bleeding out of bright highlights (light scattering back through
+    film with no anti-halation layer). Strongest around small bright sources."""
+    h, w = x.shape[:2]
+    r = radius * max(h, w) / scale_ref
+    hi = smoothstep(threshold, 1.0, luma(np.clip(x, 0, 1))[..., 0]).astype(np.float32)
+    spread = gaussian_blur(hi, r)
+    # Small sources (lamps, neon) spread thin, so the blurred mask is boosted; the source itself stays as is.
+    glow = (np.clip(spread * 3.0, 0, 1) * (1 - hi))[..., None] * np.array(color, np.float32) * amount
+    return 1 - (1 - np.clip(x, 0, 1)) * (1 - glow)
 
 
 def _box_blur_1d(a, r, axis):
@@ -321,7 +349,7 @@ def fx_dodge(x, center=(0.29, 0.55), radius=0.22, stops=0.25, warmth=0.0):
     return y
 
 
-FX_OPS = {"vignette": fx_vignette, "grain": fx_grain, "glow": fx_glow,
+FX_OPS = {"vignette": fx_vignette, "grain": fx_grain, "glow": fx_glow, "halation": fx_halation,
           "clarity": fx_clarity, "dodge": fx_dodge}
 
 

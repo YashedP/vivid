@@ -1,0 +1,120 @@
+{
+  "name": "moody_matte",
+  "title": "Moody Matte",
+  "tagline": "Dark \u00b7 earthy \u00b7 faded",
+  "description": "Dark and moody matte look (the KLN-style presets): deep but faded shadows, compressed highlights, earthy olive greens, desaturated blues, warm skin.",
+  "auto": {
+    "exposure": 0.3,
+    "wb": 0.25
+  },
+  "color": [
+    [
+      "curve",
+      {
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            0.2,
+            0.15
+          ],
+          [
+            0.5,
+            0.46
+          ],
+          [
+            0.8,
+            0.8
+          ],
+          [
+            1,
+            0.93
+          ]
+        ],
+        "channel": "luma"
+      }
+    ],
+    [
+      "fade",
+      {
+        "black": 0.06,
+        "tint": [
+          0.005,
+          0.004,
+          0.0
+        ]
+      }
+    ],
+    [
+      "saturation",
+      {
+        "amount": 0.75,
+        "protect_skin": 0.5
+      }
+    ],
+    [
+      "hue_pull",
+      {
+        "center": 100,
+        "width": 60,
+        "target": 70,
+        "amount": 0.4,
+        "sat": 0.45,
+        "light": -0.12,
+        "min_sat": 0.1
+      }
+    ],
+    [
+      "hue_pull",
+      {
+        "center": 215,
+        "width": 40,
+        "sat": 0.55,
+        "light": -0.1,
+        "min_sat": 0.1
+      }
+    ],
+    [
+      "hue_pull",
+      {
+        "center": 30,
+        "width": 40,
+        "sat": 1.05,
+        "min_sat": 0.1
+      }
+    ],
+    [
+      "split_tone",
+      {
+        "shadows": [
+          0.005,
+          0.0,
+          -0.01
+        ],
+        "highlights": [
+          0.02,
+          0.01,
+          -0.01
+        ]
+      }
+    ]
+  ],
+  "fx": [
+    [
+      "clarity",
+      {
+        "amount": 0.15,
+        "radius": 40
+      }
+    ],
+    [
+      "vignette",
+      {
+        "strength": 0.18,
+        "radius": 0.78
+      }
+    ]
+  ]
+}

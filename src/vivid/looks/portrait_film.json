@@ -1,0 +1,110 @@
+{
+  "name": "portrait_film",
+  "title": "Portrait Film",
+  "tagline": "Soft warm film \u00b7 muted greens",
+  "description": "Warm, soft-contrast portrait film look (the Portra-style presets wedding photographers buy): lifted blacks, gentle highlight roll-off, golden skin, olive greens, low saturation, fine grain.",
+  "auto": {
+    "exposure": 0.5,
+    "wb": 0.25
+  },
+  "color": [
+    [
+      "white_balance",
+      {
+        "temp": 0.035,
+        "tint": 0.005
+      }
+    ],
+    [
+      "curve",
+      {
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            0.15,
+            0.14
+          ],
+          [
+            0.5,
+            0.53
+          ],
+          [
+            0.85,
+            0.86
+          ],
+          [
+            1,
+            0.97
+          ]
+        ],
+        "channel": "luma"
+      }
+    ],
+    [
+      "fade",
+      {
+        "black": 0.035,
+        "tint": [
+          0.0,
+          0.004,
+          0.012
+        ]
+      }
+    ],
+    [
+      "saturation",
+      {
+        "amount": 0.88,
+        "protect_skin": 0.5
+      }
+    ],
+    [
+      "hue_pull",
+      {
+        "center": 100,
+        "width": 50,
+        "target": 80,
+        "amount": 0.3,
+        "sat": 0.75,
+        "min_sat": 0.1
+      }
+    ],
+    [
+      "hue_pull",
+      {
+        "center": 215,
+        "width": 40,
+        "sat": 0.85,
+        "min_sat": 0.1
+      }
+    ],
+    [
+      "skin",
+      {
+        "sat": 1.05,
+        "hue_shift": 2
+      }
+    ],
+    [
+      "split_tone",
+      {
+        "highlights": [
+          0.02,
+          0.01,
+          -0.015
+        ]
+      }
+    ]
+  ],
+  "fx": [
+    [
+      "grain",
+      {
+        "amount": 0.018
+      }
+    ]
+  ]
+}

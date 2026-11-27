@@ -47,9 +47,24 @@ class Options:
 
 
 # ---------------------------------------------------------------- looks
+# Display order: the default first, then roughly clean -> warm -> cool -> moody -> mono. Unlisted looks go last.
+LOOK_ORDER = ["everyday_vivid", "warm_editorial", "portrait_film", "golden_film", "pastel_film", "light_airy",
+              "rich_slide", "chrome_doc", "teal_orange", "night_tungsten", "moody_matte", "bw_classic"]
+
+
 def available_looks() -> list[str]:
     files = resources.files("vivid.looks").iterdir()
-    return sorted(f.name[:-5] for f in files if f.name.endswith(".json"))
+    names = [f.name[:-5] for f in files if f.name.endswith(".json")]
+    rank = {n: i for i, n in enumerate(LOOK_ORDER)}
+    return sorted(names, key=lambda n: (rank.get(n, len(rank)), n))
+
+
+def look_info(name: str) -> dict:
+    """Display metadata: title, tagline (short, fits a TUI row) and description."""
+    look = load_look(name)
+    title = look.get("title") or name.replace("_", " ").title()
+    return {"name": name, "title": title, "tagline": look.get("tagline", ""),
+            "description": look.get("description", "")}
 
 
 def load_look(name: str = DEFAULT_LOOK) -> dict:

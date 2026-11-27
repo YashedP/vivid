@@ -1,6 +1,6 @@
 """vivid: one consistent, vibrant look for all your photos."""
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 
 def main() -> None:

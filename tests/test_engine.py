@@ -91,7 +91,8 @@ def test_fast_lut_path_matches_exact_math(swatches):
 
 
 def test_every_look_keeps_grey_ramp_monotone_and_shadows_clean():
-    """Any shipped look: a grey ramp stays in order (no banding/solarizing) and dark greys get no strong cast."""
+    """Any shipped look: a grey ramp stays in order (no banding/solarizing) and dark greys get no strong cast.
+    Styled looks may tint shadows on purpose (teal & orange), so the bound only catches broken looks."""
     from vivid import engine, pipeline
     g = np.linspace(0, 1, 65, dtype=np.float32)
     ramp = np.stack([g, g, g], -1)[:, None, :]
@@ -99,7 +100,7 @@ def test_every_look_keeps_grey_ramp_monotone_and_shadows_clean():
         out = engine.apply_color(ramp, pipeline.load_look(name)["color"])[:, 0]
         assert np.all(np.diff(out, axis=0) > -1e-4), name
         chroma = out.max(-1) - out.min(-1)
-        assert chroma[g < 0.35].max() < 0.06, name
+        assert chroma[g < 0.35].max() < 0.1, name
 
 
 def test_warm_editorial_warms_and_deepens(swatches):
@@ -111,3 +112,31 @@ def test_warm_editorial_warms_and_deepens(swatches):
     hi = engine.apply_color(grey, warm)[0, 0]
     assert hi[0] > hi[2] and hi[1] > hi[2], "highlights lean warm (blue lowest)"
     assert engine.luma(engine.apply_color(dark, warm))[0, 0, 0] < 0.2, "shadows get deeper"
+
+
+def test_halation_glows_red_around_highlights_only():
+    from vivid import engine
+    x = np.full((200, 200, 3), 0.2, np.float32)
+    x[95:105, 95:105] = 1.0
+    y = engine.fx_halation(x, radius=10, amount=0.6, scale_ref=200)  # 10 px glow at this size
+    ring = y[90, 100]
+    assert ring[0] > 0.25 and ring[0] > ring[2] + 0.05, "red-orange glow next to the bright spot"
+    assert np.allclose(y[5, 5], x[5, 5], atol=1e-3), "far-away pixels untouched"
+
+
+def test_mixer_identity_and_fade_lifts_black():
+    from vivid import engine
+    x = np.random.default_rng(1).random((8, 8, 3)).astype(np.float32)
+    assert np.allclose(engine.op_mixer(x), x, atol=1e-5)
+    black = engine.op_fade(np.zeros((1, 1, 3), np.float32), black=0.05)
+    assert np.allclose(black, 0.05)
+
+
+def test_grain_strength_is_resolution_consistent():
+    """Previews must not look grainier than the full-res output."""
+    from vivid import engine
+    big = np.full((2400, 1800, 3), 0.5, np.float32)
+    small = np.full((600, 450, 3), 0.5, np.float32)
+    sb = engine.fx_grain(big, amount=0.03).std()
+    ss = engine.fx_grain(small, amount=0.03).std()
+    assert ss <= sb * 1.05

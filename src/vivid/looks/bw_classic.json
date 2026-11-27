@@ -1,0 +1,79 @@
+{
+  "name": "bw_classic",
+  "title": "Classic B&W",
+  "tagline": "Contrasty mono \u00b7 grain",
+  "description": "Classic black & white (Tri-X-style): slight red-filter mix for darker skies, punchy contrast, gritty grain.",
+  "auto": {
+    "exposure": 0.5,
+    "wb": 0.0
+  },
+  "color": [
+    [
+      "mono",
+      {
+        "mix": [
+          0.5,
+          0.42,
+          0.08
+        ]
+      }
+    ],
+    [
+      "curve",
+      {
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            0.15,
+            0.09
+          ],
+          [
+            0.5,
+            0.5
+          ],
+          [
+            0.85,
+            0.92
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "channel": "luma"
+      }
+    ],
+    [
+      "fade",
+      {
+        "black": 0.02
+      }
+    ]
+  ],
+  "fx": [
+    [
+      "clarity",
+      {
+        "amount": 0.25,
+        "radius": 40
+      }
+    ],
+    [
+      "grain",
+      {
+        "amount": 0.03,
+        "size": 1.2
+      }
+    ],
+    [
+      "vignette",
+      {
+        "strength": 0.12,
+        "radius": 0.8
+      }
+    ]
+  ]
+}

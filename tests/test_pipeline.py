@@ -60,7 +60,7 @@ def test_compare_page(photo_dir, tmp_path, monkeypatch):
     monkeypatch.setattr(c, "CACHE", tmp_path / "cache")
     page = c.build_compare(collect_images([photo_dir]), Options(), samples=2, out_root=tmp_path / "cache")
     html = page.read_text()
-    assert "before / after" in html
+    assert "Everyday Vivid" in html
     for level in (50, 75, 100):
         assert len(list((page.parent / f"s{level}").iterdir())) == 2
 
@@ -89,3 +89,23 @@ def test_finder_picker_scripts_compile():
     for script in (macos._PICK_FILES, macos._PICK_FOLDER):
         r = subprocess.run(["osacompile", "-o", "/dev/null", "-e", script], capture_output=True, text=True)
         assert r.returncode == 0, r.stderr
+
+
+def test_gallery_renders_every_look(photo_dir, tmp_path):
+    import vivid.compare as c
+    from vivid.pipeline import available_looks
+    page = c.build_gallery(collect_images([photo_dir]), Options(), samples=1, out_root=tmp_path / "cache")
+    html = page.read_text()
+    for look in available_looks():
+        assert len(list((page.parent / look).iterdir())) == 1
+        assert f'data-v="{look}"' in html
+
+
+def test_every_look_has_display_metadata():
+    from vivid.pipeline import available_looks, look_info
+    looks = available_looks()
+    assert looks[0] == "everyday_vivid" and len(looks) >= 12
+    for name in looks:
+        info = look_info(name)
+        assert info["title"] and info["tagline"] and info["description"], name
+        assert len(info["title"]) <= 16, "fits a TUI look chip"

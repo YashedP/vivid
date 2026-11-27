@@ -7,12 +7,12 @@ from dataclasses import replace
 from pathlib import Path
 
 from . import __version__
-from .pipeline import Options, available_looks, collect_images, export_lut, run_batch
+from .pipeline import Options, available_looks, collect_images, export_lut, look_info, run_batch
 from .presets import all_presets
 
 
-def _add_option_flags(p: argparse.ArgumentParser) -> None:
-    p.add_argument("paths", nargs="+", help="photos and/or folders (folders: one level deep)")
+def _add_option_flags(p: argparse.ArgumentParser, paths: str = "+") -> None:
+    p.add_argument("paths", nargs=paths, help="photos and/or folders (folders: one level deep)")
     p.add_argument("--preset", help="start from a preset (Everyday, Indoor, Bold, or one you saved)")
     p.add_argument("--strength", type=int, help="look intensity 0-100 (default 75)")
     p.add_argument("--look", choices=available_looks(), help="which look (default everyday_vivid)")
@@ -81,6 +81,24 @@ def cmd_compare(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_looks(a: argparse.Namespace) -> int:
+    if not a.paths:
+        for name in available_looks():
+            info = look_info(name)
+            print(f"{name:16s} {info['title']:16s} {info['tagline']}")
+        return 0
+    from .compare import build_gallery, open_in_browser
+    files = collect_images(a.paths)
+    if not files:
+        print("No photos found.", file=sys.stderr)
+        return 1
+    page = build_gallery(files, _options(a), samples=a.samples)
+    print(page)
+    if not a.no_open:
+        open_in_browser(page)
+    return 0
+
+
 def cmd_lut(a: argparse.Namespace) -> int:
     path = export_lut(a.out, a.look, a.size)
     print(f"{path}  (color only: auto-correction, clarity and vignette can't live in a LUT)")
@@ -104,6 +122,12 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--samples", type=int, default=6, help="how many photos to preview (default 6)")
     c.add_argument("--no-open", action="store_true", help="just print the page path")
     c.set_defaults(fn=cmd_compare)
+
+    g = sub.add_parser("looks", help="list the looks, or open a page showing every look on your photos")
+    _add_option_flags(g, paths="*")
+    g.add_argument("--samples", type=int, default=3, help="how many photos to preview (default 3)")
+    g.add_argument("--no-open", action="store_true", help="just print the page path")
+    g.set_defaults(fn=cmd_looks)
 
     lut = sub.add_parser("lut", help="export the look as a .cube LUT")
     lut.add_argument("--out", default="everyday_vivid.cube")

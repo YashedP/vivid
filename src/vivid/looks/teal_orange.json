@@ -1,0 +1,110 @@
+{
+  "name": "teal_orange",
+  "title": "Teal & Orange",
+  "tagline": "Blockbuster cinema",
+  "description": "Blockbuster teal & orange: teal shadows and skies, warm highlights and skin, greens pushed toward teal, punchy contrast.",
+  "auto": {
+    "exposure": 0.5,
+    "wb": 0.25
+  },
+  "color": [
+    [
+      "curve",
+      {
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            0.15,
+            0.11
+          ],
+          [
+            0.5,
+            0.5
+          ],
+          [
+            0.85,
+            0.89
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "channel": "luma"
+      }
+    ],
+    [
+      "split_tone",
+      {
+        "shadows": [
+          -0.04,
+          0.015,
+          0.04
+        ],
+        "highlights": [
+          0.035,
+          0.01,
+          -0.03
+        ]
+      }
+    ],
+    [
+      "hue_pull",
+      {
+        "center": 200,
+        "width": 70,
+        "target": 190,
+        "amount": 0.5,
+        "sat": 1.15,
+        "min_sat": 0.1
+      }
+    ],
+    [
+      "hue_pull",
+      {
+        "center": 110,
+        "width": 60,
+        "target": 160,
+        "amount": 0.4,
+        "sat": 0.6,
+        "min_sat": 0.1
+      }
+    ],
+    [
+      "hue_pull",
+      {
+        "center": 30,
+        "width": 40,
+        "target": 28,
+        "amount": 0.3,
+        "sat": 1.15,
+        "min_sat": 0.1
+      }
+    ],
+    [
+      "saturation",
+      {
+        "amount": 0.95
+      }
+    ]
+  ],
+  "fx": [
+    [
+      "clarity",
+      {
+        "amount": 0.2,
+        "radius": 40
+      }
+    ],
+    [
+      "vignette",
+      {
+        "strength": 0.12,
+        "radius": 0.8
+      }
+    ]
+  ]
+}
