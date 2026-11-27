@@ -56,10 +56,11 @@ def build_compare(files: list[Path], opts: Options, samples: int = 6,
 
 
 def build_gallery(files: list[Path], opts: Options, samples: int = 3, looks: list[str] | None = None,
-                  out_root: Path = CACHE) -> Path:
+                  out_root: Path | None = None) -> Path:
     """Every look on a few sample photos, at the current strength and adjustments: pick a look by eye."""
     picks = pick_samples(files, samples)
     looks = looks or available_looks()
+    out_root = out_root or CACHE
     out = out_root / (time.strftime("%Y%m%d-%H%M%S") + "-looks")
     (out / "original").mkdir(parents=True, exist_ok=True)
     jobs, names = [], []

@@ -92,7 +92,12 @@ def cmd_looks(a: argparse.Namespace) -> int:
     if not files:
         print("No photos found.", file=sys.stderr)
         return 1
-    page = build_gallery(files, _options(a), samples=a.samples)
+    looks = [x.strip() for x in a.only.split(",") if x.strip()] if a.only else None
+    unknown = sorted(set(looks or []) - set(available_looks()))
+    if unknown:
+        print(f"unknown look(s): {', '.join(unknown)}. Run `vivid looks` for the list.", file=sys.stderr)
+        return 2
+    page = build_gallery(files, _options(a), samples=a.samples, looks=looks)
     print(page)
     if not a.no_open:
         open_in_browser(page)
@@ -126,6 +131,7 @@ def main(argv: list[str] | None = None) -> int:
     g = sub.add_parser("looks", help="list the looks, or open a page showing every look on your photos")
     _add_option_flags(g, paths="*")
     g.add_argument("--samples", type=int, default=3, help="how many photos to preview (default 3)")
+    g.add_argument("--only", help="comma-separated looks to render (default: all)")
     g.add_argument("--no-open", action="store_true", help="just print the page path")
     g.set_defaults(fn=cmd_looks)
 

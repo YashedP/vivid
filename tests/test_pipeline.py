@@ -109,3 +109,13 @@ def test_every_look_has_display_metadata():
         info = look_info(name)
         assert info["title"] and info["tagline"] and info["description"], name
         assert len(info["title"]) <= 16, "fits a TUI look chip"
+
+
+def test_cli_looks_only_renders_the_shortlist(photo_dir, tmp_path, monkeypatch, capsys):
+    import vivid.compare as c
+    monkeypatch.setattr(c, "CACHE", tmp_path / "cache")
+    assert main(["looks", str(photo_dir), "--only", "chrome_doc,bw_classic", "--samples", "1", "--no-open"]) == 0
+    from pathlib import Path
+    page = Path(capsys.readouterr().out.strip())
+    assert sorted(p.name for p in page.parent.iterdir() if p.is_dir()) == ["bw_classic", "chrome_doc", "original"]
+    assert main(["looks", str(photo_dir), "--only", "nope", "--no-open"]) == 2

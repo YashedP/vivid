@@ -92,6 +92,77 @@ full-res renders match.
 - **Never commit photos.** This repo is public. `.gitignore` blocks image files; tests generate synthetic
   images. Don't add sample photos of people.
 
+## Choosing a look for the user's photos
+
+The user often asks an agent to "grade these" and expects you to pick the look. Follow this procedure, then
+tell them which look and intensity you used per photo (or group) and why, in one line each.
+
+### 1. If the user named a style, map it
+
+| User says… | Look |
+|---|---|
+| nothing / "make it pop" / "vivid" / unsure | `everyday_vivid` |
+| "film", "analog", "Portra", "wedding film" | `portrait_film` |
+| "vintage", "nostalgic", "90s", "summer", "Kodak Gold" | `golden_film` |
+| "pastel", "soft", "dreamy", "Fuji", "400H" | `pastel_film` |
+| "bright", "light and airy", "clean wedding" | `light_airy` |
+| "editorial", "warm", "magazine", "tan" | `warm_editorial` |
+| "saturated", "punchy", "Velvia", "Kodachrome", "landscape" | `rich_slide` |
+| "muted", "documentary", "street", "Classic Chrome" | `chrome_doc` |
+| "cinematic", "movie", "blockbuster", "teal and orange" | `teal_orange` |
+| "night", "neon", "CineStill", "800T" | `night_tungsten` |
+| "moody", "dark", "matte", "faded" | `moody_matte` |
+| "black and white", "mono", "B&W" | `bw_classic` |
+
+A named style wins over the scene rules below, but still apply the "avoid" column and lower the intensity if needed.
+
+### 2. Otherwise, pick by scene
+
+Look at each photo first (open a small preview as an image). Classify it, then use the first look that fits:
+
+| Scene | Good picks (intensity) | Avoid |
+|---|---|---|
+| Mixed batch / trip dump, or you can't tell | `everyday_vivid` (75) | — |
+| Daylight portrait, light to medium skin | `portrait_film` (75), `warm_editorial` (60–75), `everyday_vivid` | `night_tungsten` |
+| Portrait with darker skin | `everyday_vivid` (75), `light_airy` (60), `pastel_film` (60) | `warm_editorial` / `golden_film` above 50: they push skin very deep and orange |
+| Studio / beige / neutral backdrop portrait | `warm_editorial` (75) | `pastel_film` (washes out) |
+| Landscape: sky, mountains, greenery | `everyday_vivid` (75), `rich_slide` (75–100) | `moody_matte` unless asked (greys out skies) |
+| Desert, red rock, autumn, golden hour | `rich_slide` (75), `golden_film` (75), `warm_editorial` (60) | `pastel_film` (desaturates the rock) |
+| Overcast / flat light / forest | `moody_matte` (75), `chrome_doc` (75), `bw_classic` | `light_airy` (gets flatter) |
+| Street, city, architecture | `chrome_doc` (75), `teal_orange` (60–75), `bw_classic` | — |
+| Night, neon, city lights, lamps in frame | `night_tungsten` (75–100) | `light_airy`, `pastel_film` |
+| Indoor warm light (restaurants, homes) | `everyday_vivid` (50–75; auto WB tames the amber), `moody_matte` (60), `bw_classic` | `golden_film`, `warm_editorial` (turn everything amber), `pastel_film`, `light_airy` (wash out) |
+| Product shot / item on a neutral background | `everyday_vivid` (50), `chrome_doc` (50) | anything that tints neutrals: `golden_film`, `warm_editorial`, `teal_orange`, `night_tungsten`, `pastel_film` |
+| Ugly mixed lighting, color you can't save | `bw_classic` (75–100) | — |
+| Dark / underexposed shot | `everyday_vivid` (75; auto exposure lifts it) | `moody_matte` (darker still) |
+
+Intensity: 75 is the default. Use 50 for strong styles on photos that already have a mood or a strong cast, and
+100 only when the user wants the full style. Don't go above 75 on faces with `warm_editorial` or `golden_film`.
+
+### 3. Check by rendering, not by guessing
+
+Shortlist 2–3 looks and render them before committing to a full-res batch:
+
+```bash
+uv run vivid looks PHOTOS --only everyday_vivid,portrait_film,warm_editorial --samples 3 --no-open
+# prints .../<timestamp>-looks/index.html (drop --only to render all looks)
+```
+
+The page's folder has `original/<NN_name>.jpg` and one folder per look (`<look>/<NN_name>.jpg`) at 1600 px. Open
+the originals and your shortlisted looks as images and compare them. Check that skin isn't orange, grey walls or
+white backgrounds haven't picked up a tint, skies aren't clipped, and the shadows aren't crushed. If two looks
+are close, prefer the more natural one; the user can always ask for more.
+
+### 4. Grade
+
+```bash
+uv run vivid run PHOTOS --look <name> --strength <n>     # writes <photo folder>/graded/
+```
+
+For a mixed batch, group the photos by scene and run one command per group with that group's look. Outputs
+for the same original overwrite each other, so if the user wants several looks of one photo, use `--out` with a
+folder per look, e.g. `--out <folder>/graded/<look>`.
+
 ## Adding or tuning a look
 
 1. Copy a look in `src/vivid/looks/` to a new name and edit the ops. Building blocks (`engine.COLOR_OPS`):
